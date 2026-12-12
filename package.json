@@ -1,0 +1,54 @@
+{
+  "name": "sagent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.13.0"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs --demo",
+    "dev:live": "node scripts/dev.mjs",
+    "build": "vite build && tsc -p tsconfig.server.json",
+    "start": "node dist/server/apps/server/src/main.js",
+    "migrate": "node --import tsx apps/server/src/migrate.ts",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "test:browser": "playwright test",
+    "typecheck": "tsc --noEmit",
+    "backup": "node --import tsx apps/server/src/backup-cli.ts backup",
+    "restore": "node --import tsx apps/server/src/backup-cli.ts restore"
+  },
+  "dependencies": {
+    "@ai-sdk/mcp": "2.0.115",
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-markdown": "6.5.3",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.3",
+    "@fontsource/inter": "5.3.2",
+    "@hono/node-server": "2.1.11",
+    "@openrouter/ai-sdk-provider": "3.1.0",
+    "@tanstack/react-query": "5.108.7",
+    "@tanstack/react-router": "1.171.0",
+    "ai": "7.1.5",
+    "ajv": "8.20.0",
+    "cron-parser": "5.10.7",
+    "hono": "5.0.2",
+    "lucide-react": "1.91.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vite": "8.4.2"
+  }
+}

@@ -1,0 +1,25 @@
+[Unit]
+Description=Sagent private workspace
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=sagent
+WorkingDirectory=/opt/sagent
+EnvironmentFile=/etc/sagent.env
+Environment=SAGENT_HOST=127.0.0.1
+Environment=SAGENT_DATA_DIR=/var/lib/sagent
+ExecStart=/usr/bin/node /opt/sagent/dist/server/apps/server/src/main.js
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

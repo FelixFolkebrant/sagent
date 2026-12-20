@@ -4,37 +4,45 @@ Sagent is a private agent workspace for conversations, Markdown knowledge, tasks
 
 ## Run locally
 
-Use Node 24, Git, and `flock` from util-linux.
+Use Node 24, pnpm, Git, and `flock` from util-linux. For a fresh checkout, install the locked dependencies and create your local environment file.
 
 ```sh
-npm ci
-npm run dev
+pnpm install --frozen-lockfile
+cp .env.example .env
 ```
 
-Open [the demo workspace](http://localhost:5173). The demo includes the sample conversations and knowledge from Figma, synthetic Google data, and a deterministic model. It stores changes in `~/.local/share/sagent-demo` by default.
-
-## Run with your own data
-
-Set `SAGENT_TOKEN` to a random secret of at least 24 characters. Set `OPENROUTER_API_KEY` for model runs. Use `SAGENT_MODEL` to choose another default OpenRouter model. Set `SAGENT_DATA_DIR` to a private directory outside the checkout, or use the default at `~/.local/share/sagent`.
+Set `SAGENT_TOKEN` in `.env` to a random secret of at least 24 characters. Set `OPENROUTER_API_KEY` to run agents and `SAGENT_MODEL` to choose a different default model. The workspace starts empty and stores your data in `~/.local/share/sagent` by default. Set `SAGENT_DATA_DIR` to use another private directory outside the checkout.
 
 ```sh
-npm run build
-npm start
+pnpm dev
 ```
 
-The server listens on loopback at port 3000 by default. Sign in with the workspace token. For Vite development against your own workspace, use `npm run dev:live`. An optional `.env` file is loaded by the development launcher. The production process reads its environment directly.
+Sign in with the workspace token and create your first agent. [Local workspace](http://127.0.0.1:5173)
 
 To connect Google, register the web OAuth client described in the [deployment guide](docs/DEPLOYMENT.md), set the client ID and secret, and connect from Settings. Add provider grants per agent in the agent form. Calendar, mail, todos, knowledge, and saved tables stay usable while agents are disabled.
+
+## Optional demo
+
+`pnpm dev:demo` starts the seeded demo with sample conversations and knowledge from Figma, synthetic Google data, and a deterministic model. Demo data stays in `~/.local/share/sagent-demo` by default. Set `SAGENT_DEMO_DATA_DIR` to use another demo directory.
+
+## Production
+
+```sh
+pnpm build
+pnpm start
+```
+
+The development launcher reads `.env`. Supply the production settings through the process environment. The production server listens at [localhost:3000](http://localhost:3000) by default.
 
 The [local voice client](apps/voice/README.md) runs on your computer. The voice button in a convo shows its launch command.
 
 ## Verification
 
 ```sh
-npm run typecheck
-npm test
-npx playwright install chromium
-npm run test:browser
+pnpm typecheck
+pnpm test
+pnpm exec playwright install chromium
+pnpm test:browser
 cargo test --locked --manifest-path apps/voice/Cargo.toml
 ```
 

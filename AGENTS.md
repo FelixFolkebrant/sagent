@@ -58,9 +58,9 @@ If these files are initially copied into the repository root, use their root pat
 
 ## Development commands
 
-- Use Node 24, Git, and util-linux. Install dependencies with `npm ci`.
-- Demo workspace with `npm run dev`. Live development with `npm run dev:live`.
-- Production build and start with `npm run build` and `npm start`.
-- Apply migrations with `npm run migrate` while the server is stopped. Set the same data directory used by the server.
-- Run `npm run typecheck`, `npm test`, and `npm run test:browser`. Install Chromium with `npx playwright install chromium` first.
+- Use Node 24, pnpm, Git, and util-linux. Install dependencies with `pnpm install --frozen-lockfile`.
+- Live development with `pnpm dev`. Start the seeded demo explicitly with `pnpm dev:demo`.
+- Production build and start with `pnpm build` and `pnpm start`.
+- Apply migrations with `pnpm migrate` while the server is stopped. Set the same data directory used by the server.
+- Run `pnpm typecheck`, `pnpm test`, and `pnpm test:browser`. Install Chromium with `pnpm exec playwright install chromium` first.
 - Check the local client with `cargo test --locked --manifest-path apps/voice/Cargo.toml`.

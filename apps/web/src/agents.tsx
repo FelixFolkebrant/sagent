@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { MoreHorizontal, Settings2 } from 'lucide-react'
-import type { Agent, AgentInput, DocumentSummary } from '../../../packages/contracts/index.js'
+import type { Agent, DocumentSummary } from '../../../packages/contracts/index.js'
 import { api } from './api.js'
+import { ModelSelector, VoiceSelector } from './agent-pickers.js'
 import { ConvoListItem, NewConvoDialog } from './convos.js'
 import { NewDocumentDialog } from './knowledge.js'
 import { useWorkspace } from './state.js'
+import type { AgentDraft } from './state.js'
 import { Avatar, Card, DesignIcon, Dialog, Empty, GoogleIcon, IconButton, SearchInput, shortTime } from './ui.js'
 import { NewTaskDialog, PinCards, TaskList, TodoList } from './workbench.js'
 
@@ -129,15 +131,17 @@ export function AgentSpace({ agent, closePanel }: { agent?: Agent; closePanel: (
   </section>
 }
 
-type AgentDraft = Required<Omit<AgentInput, 'grants'>> & { grants: NonNullable<AgentInput['grants']> }
 const newDraft = (agent?: Agent): AgentDraft => ({
   name: '', avatar: 'project', instructions: '', model: '', voice: '', enabled: true, shared: 'none', allowAvailability: false,
   grants: { calendar: 'none', mail: 'none', web: false, mcp: false }, maxSteps: 8, maxTokens: 24000, maxSeconds: 90, maxCost: 0.25, ...agent,
 })
 
 export function AgentForm({ agent, closePanel }: { agent?: Agent; closePanel: () => void }) {
-  const { ws, go, action, tell } = useWorkspace()
-  const [draft, setDraft] = useState<AgentDraft>(() => newDraft(agent))
+  const { ws, go, action, tell, agentDrafts, setAgentDraft } = useWorkspace()
+  const draftId = agent?.id ?? 'new'
+  const draft = agentDrafts[draftId] ?? newDraft(agent)
+  const setDraft = (update: (previous: AgentDraft) => AgentDraft) =>
+    setAgentDraft(draftId, previous => update(previous ?? newDraft(agent)))
   const [expanded, setExpanded] = useState(true)
   const [showAdd, setShowAdd] = useState(false)
   const [advanced, setAdvanced] = useState(false)
@@ -150,7 +154,10 @@ export function AgentForm({ agent, closePanel }: { agent?: Agent; closePanel: ()
   const granted = services.filter(service => draft.grants[service] !== 'none')
   const mayAdd = services.filter(service => ws.connection?.[service] && draft.grants[service] === 'none')
   const serviceTitle = { calendar: 'Google Calendar', mail: 'Gmail' }
-  const cancel = () => go('agents', { item: agent?.id, panel: null })
+  const cancel = () => {
+    setAgentDraft(draftId, () => undefined)
+    go('agents', { item: agent?.id, panel: null })
+  }
   return <section className="agent-view agent-form-view">
     <AgentToolbar agent={agent} closePanel={closePanel} />
     <form className="agent-form scroll-panel" aria-label={agent ? 'Edit agent' : 'Create agent'} onSubmit={async event => {
@@ -158,7 +165,10 @@ export function AgentForm({ agent, closePanel }: { agent?: Agent; closePanel: ()
       setBusy(true)
       const saved = await action(() => api<Agent>(agent ? `/agents/${agent.id}` : '/agents', agent ? 'PUT' : 'POST', draft))
       setBusy(false)
-      if (saved) go('agents', { item: saved.id, panel: null })
+      if (saved) {
+        setAgentDraft(draftId, () => undefined)
+        go('agents', { item: saved.id, panel: null })
+      }
     }}>
       <header className="agent-form-header">
         <button type="button" className="avatar-button" aria-label="Choose avatar" onClick={() => setAvatars(true)}><Avatar agent={draft} large /></button>
@@ -198,18 +208,8 @@ export function AgentForm({ agent, closePanel }: { agent?: Agent; closePanel: ()
         </div>
         <div className="agent-side-fields">
           <div className="voice-model-card">
-            <label className="setting-select"><DesignIcon name="wave" />
-              <input aria-label="Voice" placeholder={ws.voice} value={draft.voice} list="voice-options" onChange={event => patch('voice', event.target.value)} />
-              <datalist id="voice-options">{[ws.voice, 'alba', 'marius', 'javert', 'jean', 'fantine', 'cosette', 'eponine', 'azelma']
-                .filter((name, index, list) => list.indexOf(name) === index).map(voice => <option value={voice} key={voice} />)}</datalist>
-              <DesignIcon name="down" />
-            </label>
-            <label className="setting-select"><DesignIcon name="model" />
-              <input aria-label="Model" placeholder={ws.model} value={draft.model} list="model-options" onChange={event => patch('model', event.target.value)} />
-              <datalist id="model-options">{[ws.model, 'openai/gpt-4.1-mini', 'anthropic/claude-sonnet-4.6', 'google/gemini-3-flash-preview']
-                .filter((name, index, list) => list.indexOf(name) === index).map(model => <option value={model} key={model} />)}</datalist>
-              <DesignIcon name="down" />
-            </label>
+            <VoiceSelector catalog={ws.catalogs.voice} value={draft.voice} onChange={value => patch('voice', value)} />
+            <ModelSelector catalog={ws.catalogs.model} value={draft.model} onChange={value => patch('model', value)} />
           </div>
           <Card className="knowledge-access" title="Knowledge">
             <details open><summary><DesignIcon name="tree-right" className="tree-chevron" /><DesignIcon name="folder" />

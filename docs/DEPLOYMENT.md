@@ -1,8 +1,8 @@
 # Private deployment
 
-Sagent needs Node 24, Git, and util-linux on the server. Use the same checkout for the build and service so the running process can load the SQL migrations and static web files. Set a private data directory outside the checkout. The process creates the SQLite database, knowledge repositories, and attachment directory there.
+Sagent needs Node 24, pnpm, Git, and util-linux on the server. Use the same checkout for the build and service so the running process can load the SQL migrations and static web files. Set a private data directory outside the checkout. The process creates the SQLite database, knowledge repositories, and attachment directory there.
 
-1. Copy the application to `/opt/sagent` and run `npm ci` and `npm run build` there.
+1. Copy the application to `/opt/sagent` and run `pnpm install --frozen-lockfile` and `pnpm build` there.
 2. Create `/etc/sagent.env` with permissions `0600`. Set `SAGENT_TOKEN`, `SAGENT_ORIGIN`, and the provider variables you intend to use. Generate the token with a cryptographically secure generator such as `openssl rand -hex 32`.
 3. Install [the systemd unit](../deploy/sagent.service). The supplied unit uses `/var/lib/sagent` and binds to loopback. Reload systemd and enable the service.
 4. Terminate HTTPS at a reverse proxy reachable over your private VPN. Set `SAGENT_ORIGIN` to that exact HTTPS origin. Forward to `127.0.0.1:3000` and allow unbuffered SSE responses. Use the same URL with the browser and the voice client.
@@ -38,9 +38,9 @@ Grant MCP access per agent. Tool input is validated against the server's declare
 Stop Sagent before backing up, restoring, or running migrations. The workspace lock prevents maintenance while the service owns that data directory.
 
 ```sh
-SAGENT_DATA_DIR=/path/to/data npm run backup -- /path/to/new-backup
-SAGENT_DATA_DIR=/path/to/empty-restore npm run restore -- /path/to/new-backup
-SAGENT_DATA_DIR=/path/to/empty-restore npm run migrate
+SAGENT_DATA_DIR=/path/to/data pnpm run backup /path/to/new-backup
+SAGENT_DATA_DIR=/path/to/empty-restore pnpm run restore /path/to/new-backup
+SAGENT_DATA_DIR=/path/to/empty-restore pnpm migrate
 ```
 
 Run commands under an account that can access the workspace data. The backup contains consistent SQLite state, Markdown Git repositories, and attachment bytes. Keep it private. OAuth credentials and environment secrets are managed separately, so reconnect Google after restoring to a new machine. Verify the restore by signing in against the restored directory and opening a conversation, a Markdown revision, and an attachment before switching the service to it.

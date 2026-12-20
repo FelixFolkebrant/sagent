@@ -47,12 +47,12 @@ export function GoogleIcon({ service, small = false }: { service: 'calendar' | '
   </span>
 }
 
-export function SearchInput({ value, onChange, label = 'Search', className = '' }: {
-  value: string; onChange: (value: string) => void; label?: string; className?: string
+export function SearchInput({ value, onChange, label = 'Search', className = '', autoFocus = false }: {
+  value: string; onChange: (value: string) => void; label?: string; className?: string; autoFocus?: boolean
 }) {
   return <label className={`search-input ${className}`}>
     <DesignIcon name="search" />
-    <input type="search" aria-label={label} placeholder="Search" value={value} onChange={event => onChange(event.target.value)} />
+    <input type="search" aria-label={label} placeholder="Search" value={value} autoFocus={autoFocus} onChange={event => onChange(event.target.value)} />
   </label>
 }
 

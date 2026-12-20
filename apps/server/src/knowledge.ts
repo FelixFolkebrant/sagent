@@ -310,7 +310,7 @@ export class Knowledge {
     if (existsSync(file) && readFileSync(file, 'utf8') === raw) return this.get(actor, key, false)
     this.writeFile(file, raw)
     this.git(repo, ['add', '--', path])
-    this.git(repo, ['commit', '-qm', `${verb} ${path}`, '--', path], actor ? this.agents.get(actor).name : 'Workspace owner')
+    this.git(repo, ['commit', '-qm', `${verb} ${path}`, '--', path], actor ? this.agents.get(actor).name : 'Sagent user')
     const row = this.index(repo, path, key, raw)
     this.events.changed('knowledge', row.id)
     return this.get(actor, row.id, false)

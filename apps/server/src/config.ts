@@ -24,7 +24,8 @@ export function configFromEnv(env = process.env): Config {
   const port = Number(env.SAGENT_PORT || 3000)
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Set SAGENT_PORT to a valid port.')
   const origin = new URL(env.SAGENT_ORIGIN || `http://localhost:${port}`).origin
-  const dataDir = resolve(env.SAGENT_DATA_DIR || join(homedir(), '.local', 'share', demo ? 'sagent-demo' : 'sagent'))
+  const configuredDataDir = demo ? env.SAGENT_DEMO_DATA_DIR : env.SAGENT_DATA_DIR
+  const dataDir = resolve(configuredDataDir || join(homedir(), '.local', 'share', demo ? 'sagent-demo' : 'sagent'))
   return {
     demo,
     dataDir,
@@ -42,4 +43,9 @@ export function configFromEnv(env = process.env): Config {
     webDir: resolve('dist/web'),
     migrations: resolve('apps/server/migrations'),
   }
+}
+
+export function validateWorkspaceConfig(config: Config) {
+  if (!config.demo && (!config.token || config.token.length < 24)) throw new Error('Set SAGENT_TOKEN to at least 24 characters.')
+  if (config.demo && !['127.0.0.1', '::1', 'localhost'].includes(config.host)) throw new Error('Demo mode must bind to loopback.')
 }

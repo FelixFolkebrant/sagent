@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import type { ConvoDetail, Document, MessagePart, Reference, Workspace, WorkspaceEvent } from '../../../packages/contracts/index.js'
+import type { AgentInput, ConvoDetail, Document, MessagePart, Reference, Workspace, WorkspaceEvent } from '../../../packages/contracts/index.js'
 import { useApi } from './api.js'
 import { Empty } from './ui.js'
 
@@ -11,6 +11,7 @@ export type Side = { type: PanelType; id: string }
 export type NavOptions = { item?: string; panel?: Side | null; mode?: string; replace?: boolean }
 export type ComposerDraft = { text: string; refs: (Reference & { title: string; excerpt?: string })[] }
 export type DocDraft = { content: string; revision: string }
+export type AgentDraft = Required<AgentInput>
 export const blankComposer: ComposerDraft = { text: '', refs: [] }
 
 type ContextValue = {
@@ -27,6 +28,8 @@ type ContextValue = {
   setDraft: (id: string, draft: ComposerDraft) => void
   documents: Record<string, DocDraft>
   setDocument: (id: string, document: DocDraft | null) => void
+  agentDrafts: Record<string, AgentDraft>
+  setAgentDraft: (id: string, update: (previous?: AgentDraft) => AgentDraft | undefined) => void
   connected: boolean
   streams: Record<string, { text: string; length: number }>
   refresh: () => void
@@ -47,6 +50,7 @@ export function WorkspaceProvider({ route, children }: {
   const [connected, setConnected] = useState(false)
   const [drafts, setDrafts] = useState<Record<string, ComposerDraft>>({})
   const [documents, setDocuments] = useState<Record<string, DocDraft>>({})
+  const [agentDrafts, setAgentDrafts] = useState<Record<string, AgentDraft>>({})
   const [streams, setStreams] = useState<Record<string, { text: string; length: number }>>({})
   const streamQueue = useRef<Extract<WorkspaceEvent, { type: 'message.delta' }>[]>([])
   const refresh = useCallback(() => { void client.invalidateQueries({ queryKey: ['workspace'] }) }, [client])
@@ -124,17 +128,24 @@ export function WorkspaceProvider({ route, children }: {
   }, [notice])
 
   if (!state.data) {
-    return <Empty title={state.isError ? 'Workspace unavailable' : 'Opening Sagent…'}>
+    return <Empty title={state.isError ? 'Sagent is unavailable' : 'Opening Sagent…'}>
       {state.isError && <button className="button" onClick={() => void state.refetch()}>Retry</button>}
     </Empty>
   }
 
   return <WorkspaceContext.Provider value={{
-    ...route, ws: state.data, action, drafts, documents, connected, streams, refresh, tell: setNotice,
+    ...route, ws: state.data, action, drafts, documents, agentDrafts, connected, streams, refresh, tell: setNotice,
     setDraft: (id, draft) => setDrafts(previous => ({ ...previous, [id]: draft })),
     setDocument: (id, document) => setDocuments(previous => {
       const next = { ...previous }
       if (document) next[id] = document
+      else delete next[id]
+      return next
+    }),
+    setAgentDraft: (id, update) => setAgentDrafts(previous => {
+      const next = { ...previous }
+      const draft = update(previous[id])
+      if (draft) next[id] = draft
       else delete next[id]
       return next
     }),

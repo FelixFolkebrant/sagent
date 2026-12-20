@@ -2,7 +2,7 @@ import { agentInput } from '../../../packages/contracts/index.js'
 import type { Agent, AgentInput } from '../../../packages/contracts/index.js'
 import { AppError, decode, id, json, now } from './db.js'
 import type { Store } from './db.js'
-import type { Config } from './config.js'
+import type { AgentCatalogs } from './agent-catalog.js'
 import type { Events } from './events.js'
 
 type AgentRow = { id: string; config: string; created_at: string; account_id: string | null; working: number }
@@ -12,7 +12,7 @@ const agentRows = `SELECT agents.*,
   FROM agents`
 
 export class Agents {
-  constructor(private store: Store, private config: Config, private events: Events) {}
+  constructor(private store: Store, private catalogs: AgentCatalogs, private events: Events) {}
 
   private map(row: AgentRow): Agent {
     return { ...agentInput.parse(decode(row.config)), id: row.id, createdAt: row.created_at, working: Boolean(row.working) }
@@ -38,8 +38,15 @@ export class Agents {
 
   save(input: AgentInput, agentId?: string, fixtureId?: string) {
     const parsed = agentInput.parse(input)
-    const agent = { ...parsed, model: parsed.model || this.config.model, voice: parsed.voice || this.config.voice }
     const existing = agentId ? this.get(agentId) : undefined
+    for (const kind of ['model', 'voice'] as const) {
+      const { defaultId, options } = this.catalogs.get(kind)
+      parsed[kind] ||= defaultId
+      if (parsed[kind] !== existing?.[kind] && !options.some(item => item.id === parsed[kind] && item.enabled)) {
+        throw new AppError(400, `Choose a ${kind} enabled in Settings.`)
+      }
+    }
+    const agent = parsed
     const account = this.store.get<{ id: string }>('SELECT id FROM connection')
     if (this.store.get('SELECT 1 FROM agents WHERE name = ? AND id <> ?', agent.name, agentId ?? '')) {
       throw new AppError(409, 'An agent already uses this name.')

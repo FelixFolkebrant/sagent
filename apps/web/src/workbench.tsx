@@ -6,6 +6,7 @@ import type {
   Schedule, Table, Task, Todo, Workspace,
 } from '../../../packages/contracts/index.js'
 import { PartView } from './convos.js'
+import { CatalogSettings } from './catalog-settings.js'
 import { api, useApi } from './api.js'
 import { useWorkspace } from './state.js'
 import { Avatar, Card, DesignIcon, Dialog, DialogForm, Empty, GoogleIcon, IconButton, Status, displayDate, localInputDate } from './ui.js'
@@ -47,7 +48,7 @@ export function TodoList({ todos, agentId, add, closeAdd }: { todos: Todo[]; age
     }}>
       <label>What needs doing?<input autoFocus value={title} onChange={event => setTitle(event.target.value)} required maxLength={240} /></label>
       <label>Project<input value={project} onChange={event => setProject(event.target.value)} maxLength={120} /></label>
-      {!agentId && <label>Assigned agent<select value={owner} onChange={event => setOwner(event.target.value)}><option value="">Workspace</option>
+      {!agentId && <label>Assigned agent<select value={owner} onChange={event => setOwner(event.target.value)}><option value="">Unassigned</option>
         {ws.agents.map(agent => <option value={agent.id} key={agent.id}>{agent.name}</option>)}</select></label>}
       <label>Due date<input type="datetime-local" value={due} onChange={event => setDue(event.target.value)} /></label>
     </DialogForm></Dialog>}
@@ -133,7 +134,7 @@ export function ApprovalDetails({ id }: { id: string }) {
     <div className="detail-meta"><Status value={approval.status} />
       {approval.agentId && <span>{ws.agents.find(agent => agent.id === approval.agentId)?.name}</span>}</div>
     <div className="approval-details">
-      <span className="muted">{approval.action.type === 'schedule.enable' ? 'Workspace' :
+      <span className="muted">{approval.action.type === 'schedule.enable' ? 'Sagent' :
         ws.connection?.id === approval.accountId ? ws.connection.label : approval.accountId}</span>
       <ActionSummary data={approval.action} />
     </div>
@@ -509,7 +510,7 @@ export function Dashboard() {
       {mode === 'scheduled' ? <button className="button primary" onClick={() => setDialog('schedule')}>New schedule</button>
         : mode !== 'notifications' && <button className="button primary" onClick={() => setDialog('task')} disabled={!ws.agents.some(item => item.enabled)}>New task</button>}
     </header>
-    {ws.demo && <div className="demo-indicator"><span className="demo-dot" /> Demo workspace</div>}
+    {ws.demo && <div className="demo-indicator"><span className="demo-dot" /> Demo mode</div>}
     {mode === 'notifications' ? <>
       <Card title="Approvals"><ApprovalList items={approvals} />{!approvals.length && <p className="muted">Nothing waiting for approval.</p>}</Card>
       <Card title="Activity"><div className="work-list">{notifications.map(entry => <div className="work-row notification-row" key={entry.id}>
@@ -555,14 +556,15 @@ export function Dashboard() {
 }
 
 export function SettingsView({ signOut }: { signOut: () => void }) {
-  const { ws, action, tell, mode } = useWorkspace()
+  const { ws, action, tell, mode, go } = useWorkspace()
   const [calendarWrite, setCalendarWrite] = useState(false)
   const [mailWrite, setMailWrite] = useState(false)
   const [busy, setBusy] = useState(false)
   const [disconnect, setDisconnect] = useState(false)
   const [selected, setSelected] = useState<string[] | null>(null)
   const account = ws.connection
-  const sources = useApi<CalendarSource[]>(['live', 'sources', account?.id], `/calendar/${account?.id}/sources`, Boolean(account?.calendar))
+  const tab = mode === 'voices' || mode === 'models' ? mode : 'general'
+  const sources = useApi<CalendarSource[]>(['live', 'sources', account?.id], `/calendar/${account?.id}/sources`, tab === 'general' && Boolean(account?.calendar))
   const included = selected ?? sources.data?.filter(item => item.selected).map(item => item.id) ?? []
   async function connect(service: 'calendar' | 'mail', write: boolean) {
     const result = await action(() => api<{ url: string }>('/google/start', 'POST', { service, write }), { refresh: false })
@@ -576,12 +578,22 @@ export function SettingsView({ signOut }: { signOut: () => void }) {
   }
   return <section className="dashboard settings-view scroll-panel">
     <header className="page-title"><h1>Settings</h1>{!ws.demo && <button className="button" onClick={signOut}>Sign out</button>}</header>
+    <nav className="settings-nav" aria-label="Settings pages">
+      {([{ id: 'general', label: 'General', icon: 'settings' }, { id: 'voices', label: 'Voices', icon: 'wave' },
+        { id: 'models', label: 'AI models', icon: 'model' }] as const).map(item =>
+        <button type="button" key={item.id} aria-current={tab === item.id ? 'page' : undefined}
+          onClick={() => go('settings', { mode: item.id, panel: null })}>
+          <DesignIcon name={item.icon} />{item.label}
+        </button>)}
+    </nav>
+    {tab !== 'general' ? <CatalogSettings kind={tab === 'voices' ? 'voice' : 'model'} key={tab} /> : <>
     {mode === 'google-error' && <p className="stale-state">Could not connect Google. Check your account and OAuth configuration.</p>}
     {mode === 'google-connected' && <p role="status">Google account connected.</p>}
     <div className="settings-grid">
-      <Card title="Workspace">
-        <dl className="detail-fields"><dt>Mode</dt><dd>{ws.demo ? 'Demo workspace' : 'Private workspace'}</dd>
-          <dt>Default model</dt><dd>{ws.model}</dd><dt>Default voice</dt><dd>{ws.voice}</dd>
+      <Card title="General">
+        <dl className="detail-fields"><dt>Mode</dt><dd>{ws.demo ? 'Demo' : 'Live'}</dd>
+          <dt>Default model</dt><dd>{ws.catalogs.model.options.find(option => option.id === ws.model)?.name ?? ws.model}</dd>
+          <dt>Default voice</dt><dd>{ws.catalogs.voice.options.find(option => option.id === ws.voice)?.name ?? ws.voice}</dd>
           <dt>Model provider</dt><dd>{ws.demo ? 'Deterministic demo' : ws.modelConfigured ? 'OpenRouter' : 'OpenRouter key required'}</dd></dl>
       </Card>
       <Card title="Connections">
@@ -624,5 +636,6 @@ export function SettingsView({ signOut }: { signOut: () => void }) {
       <div className="detail-buttons"><button className="button" onClick={() => setDisconnect(false)}>Cancel</button><button className="button danger"
         onClick={async () => { if (await action(() => api('/google', 'DELETE'))) setDisconnect(false) }}>Disconnect</button></div>
     </Dialog>}
+    </>}
   </section>
 }

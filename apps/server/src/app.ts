@@ -9,14 +9,16 @@ import { streamSSE } from 'hono/streaming'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { z } from 'zod'
 import {
-  agentInput, convoInput, dateTime, documentInput, externalAction, identifier, messageInput,
+  agentInput, catalogId, catalogKind, convoInput, dateTime, documentInput, externalAction, identifier, messageInput,
   pinInput, scheduleInput, tableInput, taskInput, todoInput,
 } from '../../../packages/contracts/index.js'
 import type { Workspace, WorkspaceEvent } from '../../../packages/contracts/index.js'
+import { validateWorkspaceConfig } from './config.js'
 import type { Config } from './config.js'
 import { AppError, Store } from './db.js'
 import { Events } from './events.js'
 import { Agents } from './agents.js'
+import { AgentCatalogs } from './agent-catalog.js'
 import { Knowledge } from './knowledge.js'
 import { Convos } from './convos.js'
 import { Tasks, taskView } from './tasks.js'
@@ -40,18 +42,18 @@ const body = async <T extends z.ZodType>(context: Context, schema: T): Promise<z
 }
 
 export function createWorkspace(config: Config, options: { model?: ModelFactory; fetch?: typeof fetch } = {}) {
-  if (!config.demo && (!config.token || config.token.length < 24)) throw new Error('Set SAGENT_TOKEN to at least 24 characters.')
-  if (config.demo && !['127.0.0.1', '::1', 'localhost'].includes(config.host)) throw new Error('Demo mode must bind to loopback.')
+  validateWorkspaceConfig(config)
   const store = new Store(join(config.dataDir, 'workspace.sqlite'), config.migrations)
   store.sqlite.exec('CREATE TABLE IF NOT EXISTS workspace_mode (mode TEXT PRIMARY KEY)')
   const mode = config.demo ? 'demo' : 'live'
   store.run('INSERT INTO workspace_mode SELECT ? WHERE NOT EXISTS (SELECT 1 FROM workspace_mode)', mode)
   if (!store.get('SELECT 1 FROM workspace_mode WHERE mode = ?', mode)) {
     store.sqlite.close()
-    throw new Error('Use separate data directories for demo and live workspaces.')
+    throw new Error('Use separate data directories for demo and live mode.')
   }
   const events = new Events()
-  const agents = new Agents(store, config, events)
+  const catalogs = new AgentCatalogs(store, config, events, options.fetch)
+  const agents = new Agents(store, catalogs, events)
   const knowledge = new Knowledge(store, agents, events, join(config.dataDir, 'knowledge'))
   const convos = new Convos(store, agents, knowledge, events, join(config.dataDir, 'attachments'))
   const tasks = new Tasks(store, agents, events)
@@ -84,7 +86,7 @@ export function createWorkspace(config: Config, options: { model?: ModelFactory;
     if (error instanceof AppError) return c.json({ error: error.message }, error.status)
     if (error instanceof z.ZodError) return c.json({ error: error.issues[0]?.message ?? 'Invalid request.' }, 400)
     console.error(JSON.stringify({ event: 'request_failed', method: c.req.method, error: error.name }))
-    return c.json({ error: 'The workspace could not complete this action.' }, 500)
+    return c.json({ error: 'Sagent could not complete this action.' }, 500)
   })
   app.use('/api/*', async (c, next) => {
     c.header('Cache-Control', 'no-store')
@@ -93,7 +95,7 @@ export function createWorkspace(config: Config, options: { model?: ModelFactory;
     if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method)) {
       const origin = c.req.header('Origin')
       if ((origin && !allowedOrigin(origin)) || (validSession(c) && !origin && !c.req.header('Authorization'))) {
-        throw new AppError(403, 'Use the configured workspace origin.')
+        throw new AppError(403, 'Use the configured Sagent URL.')
       }
       if (c.req.header('Sec-Fetch-Site') === 'cross-site') throw new AppError(403, 'Cross-site changes are blocked.')
     }
@@ -107,7 +109,7 @@ export function createWorkspace(config: Config, options: { model?: ModelFactory;
     if (failures >= 10) throw new AppError(429, 'Too many sign-in attempts. Try again in a minute.')
     if (!config.demo && !equal(token, config.token!)) {
       failures++
-      throw new AppError(401, 'Incorrect workspace token.')
+      throw new AppError(401, 'Incorrect sign-in token.')
     }
     failures = 0
     const expires = String(Date.now() + 14 * 86400_000)
@@ -125,14 +127,32 @@ export function createWorkspace(config: Config, options: { model?: ModelFactory;
   })
 
   app.get('/api/workspace', c => {
+    const model = catalogs.get('model')
+    const voice = catalogs.get('voice')
     const snapshot: Workspace = {
-      demo: config.demo, model: config.model, voice: config.voice, googleConfigured: Boolean(config.googleId && config.googleSecret),
+      demo: config.demo, model: model.defaultId, voice: voice.defaultId, catalogs: { model, voice },
+      googleConfigured: Boolean(config.googleId && config.googleSecret),
       modelConfigured: Boolean(config.demo || config.openRouterKey || options.model),
       agents: agents.list(), convos: convos.list(), documents: knowledge.list(), tasks: tasks.tasks(), todos: components.todos(),
       reminders: components.reminders(), schedules: tasks.schedules(), notifications: tasks.notifications(), approvals: tasks.approvals(),
       artifacts: components.artifacts(), pins: components.pins(), views: components.views(), connection: connections.view(),
     }
     return c.json(snapshot)
+  })
+
+  app.get('/api/settings/openrouter-models', async c => c.json(await catalogs.openRouterModels()))
+  app.post('/api/settings/models', async c => {
+    const { id } = await body(c, z.object({ id: catalogId }))
+    return c.json(await catalogs.addModel(id))
+  })
+  app.delete('/api/settings/models', c => c.json(catalogs.removeModel(catalogId.parse(c.req.query('id')))))
+  app.patch('/api/settings/catalog/:kind', async c => {
+    const kind = catalogKind.parse(c.req.param('kind'))
+    const { id, ...change } = await body(c, z.union([
+      z.strictObject({ id: catalogId, enabled: z.boolean() }),
+      z.strictObject({ id: catalogId, makeDefault: z.literal(true) }),
+    ]))
+    return c.json(catalogs.update(kind, id, change))
   })
 
   app.get('/api/events', c => {
@@ -344,7 +364,7 @@ export function createWorkspace(config: Config, options: { model?: ModelFactory;
     })
     app.use('*', serveStatic({ root: config.webDir }))
   }
-  app.get('/', c => c.text('Build the web client with npm run build, or start Vite with npm run dev.'))
+  app.get('/', c => c.text('Build the web client with pnpm build, or start Vite with pnpm dev.'))
 
   return { app, store, events, services, engine }
 }

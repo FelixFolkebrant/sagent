@@ -161,8 +161,15 @@ export type Connection = {
   id: string; label: string; calendar: boolean; mail: boolean; calendarWrite: boolean; mailWrite: boolean
   sync: { service: 'calendar' | 'mail'; updatedAt: string | null; error: string | null }[]
 }
+export const catalogKind = z.enum(['voice', 'model'])
+export const catalogId = z.string().trim().min(1).max(150)
+export type CatalogKind = z.infer<typeof catalogKind>
+export type ModelOption = { id: string; name: string }
+export type CatalogOption = ModelOption & { enabled: boolean; previewUrl?: string }
+export type AgentCatalog = { defaultId: string; options: CatalogOption[] }
 export type Workspace = {
   demo: boolean; model: string; voice: string; googleConfigured: boolean; modelConfigured: boolean
+  catalogs: Record<CatalogKind, AgentCatalog>
   agents: Agent[]; convos: Convo[]; documents: DocumentSummary[]; tasks: Task[]; todos: Todo[]
   reminders: Reminder[]; schedules: Schedule[]; notifications: Notification[]; approvals: Approval[]
   artifacts: Artifact[]; pins: Pin[]; views: LiveView[]; connection: Connection | null

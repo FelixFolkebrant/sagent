@@ -1,0 +1,19 @@
+These previews were synthesized for Sagent with Kyutai Pocket TTS 4.0.1
+using the English model and its published voice presets. The audio was
+generated from a new sentence, loudness-normalized, and encoded as MP3.
+
+Pocket TTS model and voice presets
+https://huggingface.co/kyutai/pocket-tts-without-voice-cloning
+
+Voices and source recordings
+https://huggingface.co/kyutai/tts-voices
+
+Alba — Alba MacKenna, CC BY 4.0
+Marius and Javert — Unmute Voice Donation Project, CC0
+Azelma, Eponine, and Fantine — CSTR VCTK Corpus, University of Edinburgh, CC BY 4.0
+Cosette — Expresso dataset, CC BY-NC 4.0
+Jean — EARS dataset, CC BY-NC 4.0
+
+https://creativecommons.org/licenses/by/4.0/
+https://creativecommons.org/publicdomain/zero/1.0/
+https://creativecommons.org/licenses/by-nc/4.0/

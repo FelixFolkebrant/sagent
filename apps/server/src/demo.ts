@@ -106,7 +106,7 @@ export function demoModel(model: string): LanguageModel {
       if (wanted && present && previous < 2) {
         const input = {
           workspace_table: { title: 'Project comparison', columns: ['Option', 'Best for', 'Trade-off'],
-            rows: [['Small prototype', 'Early feedback', 'Fewer workflows'], ['Persistent workspace', 'Daily use', 'More setup']] },
+            rows: [['Small prototype', 'Early feedback', 'Fewer workflows'], ['Full app', 'Daily use', 'More setup']] },
           knowledge_create: { shared: false, path: `preferences/note-${Date.now()}.md`, content: '# Preference\n\n' + request },
           calendar_list: { from: now(), through: new Date(Date.now() + 7 * 86400_000).toISOString() },
           mail_inbox: { limit: 5 },
@@ -118,9 +118,9 @@ export function demoModel(model: string): LanguageModel {
       const project = instructions.includes('Project Manager')
       const study = instructions.includes('University Assistant')
       const reply = /approval is|previous approval/i.test(request)
-        ? 'The workspace recorded the approval outcome. You can see the exact action and result in Notifications.'
+        ? 'You can see the exact action and approval outcome in Notifications.'
         : wanted && present && previous >= 2
-          ? 'I’ve added the result below. You can open it in the workspace and keep working on it there.'
+          ? 'Open the result below to keep working on it.'
           : study ? 'Let’s work through one example first, then use it to identify the rule. Which part would you like to start with?'
             : project ? 'Let’s make this concrete. What is the smallest version you would use yourself, and how would you know it was ready?'
               : 'I can help with that. Tell me the context you want me to use, or ask me to look at the demo calendar or inbox.'

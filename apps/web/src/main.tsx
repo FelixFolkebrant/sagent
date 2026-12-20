@@ -81,7 +81,7 @@ function Login({ loggedIn }: { loggedIn: () => void }) {
     finally { setBusy(false) }
   }}>
     <DesignIcon name="brand" /><h1>Sign in to Sagent</h1>
-    <label>Workspace token<input autoFocus type="password" autoComplete="current-password" required value={token} onChange={event => setToken(event.target.value)} /></label>
+    <label>Sign-in token<input autoFocus type="password" autoComplete="current-password" required value={token} onChange={event => setToken(event.target.value)} /></label>
     {message && <p className="stale-state" role="alert">{message}</p>}
     <button className="button primary" disabled={busy}>Sign in</button>
   </form></div>
@@ -103,12 +103,12 @@ function Navbar({ showCommands, signOut }: { showCommands: () => void; signOut: 
       <IconButton label="Command palette" className="palette-trigger" onClick={showCommands}><Command size={17} /></IconButton>
       <IconButton icon="settings" label="Settings" onClick={() => go('settings', { panel: null })} />
       <div className="menu-anchor">
-        <button type="button" className="profile" aria-label="Workspace profile" onClick={() => setProfile(value => !value)} aria-expanded={profile}>{ws.demo ? 'F' : 'S'}</button>
+        <button type="button" className="profile" aria-label="Profile menu" onClick={() => setProfile(value => !value)} aria-expanded={profile}>{ws.demo ? 'F' : 'S'}</button>
         {profile && <div className="popover toolbar-popover profile-menu">
-          <button type="button" onClick={() => { go('settings'); setProfile(false) }}>Workspace settings</button>
+          <button type="button" onClick={() => { go('settings'); setProfile(false) }}>Settings</button>
           <button type="button" onClick={() => { setProfile(false); showCommands() }}>Command palette</button>
           {!ws.demo ? <button type="button" onClick={() => { setProfile(false); signOut() }}>Sign out</button> :
-            <span className="popover-note">Demo workspace</span>}
+            <span className="popover-note">Demo mode</span>}
         </div>}
       </div>
     </div>

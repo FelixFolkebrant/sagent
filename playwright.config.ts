@@ -15,9 +15,9 @@ export default defineConfig({
     launchOptions: process.env.SAGENT_TEST_CHROMIUM ? { executablePath: process.env.SAGENT_TEST_CHROMIUM } : undefined,
   },
   webServer: {
-    command: 'npm run build && npm start',
+    command: 'pnpm build && pnpm start',
     url: host + '/api/auth',
-    env: { SAGENT_DATA_DIR: mkdtempSync(join(tmpdir(), 'sagent-browser-')), SAGENT_DEMO: '1', SAGENT_PORT: port, SAGENT_ORIGIN: host },
+    env: { SAGENT_DEMO_DATA_DIR: mkdtempSync(join(tmpdir(), 'sagent-browser-')), SAGENT_DEMO: '1', SAGENT_PORT: port, SAGENT_ORIGIN: host },
     reuseExistingServer: false,
   },
 })

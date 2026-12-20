@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { externalAction, messageInput } from '../packages/contracts/index.js'
-import type { Agent, Approval, Convo, ConvoDetail } from '../packages/contracts/index.js'
+import type { Agent, Approval, Convo, ConvoDetail, Workspace } from '../packages/contracts/index.js'
 import { createWorkspace } from '../apps/server/src/app.js'
 import { configFromEnv } from '../apps/server/src/config.js'
 import { engineFixtureModel } from './fixtures.js'
@@ -16,7 +16,11 @@ const token = 'sagent-local-test-token-fixed-value'
 const origin = 'http://localhost:3000'
 function fixture(t: TestContext, demo = false) {
   const root = mkdtempSync(join(tmpdir(), 'sagent-workspace-test-'))
-  const config = configFromEnv({ SAGENT_DATA_DIR: join(root, 'data'), SAGENT_TOKEN: token, SAGENT_DEMO: demo ? '1' : '0' })
+  const config = configFromEnv({
+    [demo ? 'SAGENT_DEMO_DATA_DIR' : 'SAGENT_DATA_DIR']: join(root, 'data'),
+    SAGENT_TOKEN: token,
+    SAGENT_DEMO: demo ? '1' : '0',
+  })
   let workspace = createWorkspace(config, demo ? {} : { model: engineFixtureModel })
   let active = true
   const stop = async () => {
@@ -51,6 +55,50 @@ async function until(predicate: () => boolean) {
     await new Promise(resolve => setTimeout(resolve, 25))
   }
 }
+
+test('demo fixtures stay in their own workspace and live runs require a provider', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'sagent-mode-test-'))
+  const env = {
+    SAGENT_DATA_DIR: join(root, 'live'),
+    SAGENT_DEMO_DATA_DIR: join(root, 'demo'),
+    SAGENT_TOKEN: token,
+  }
+  const demo = createWorkspace(configFromEnv({ ...env, SAGENT_DEMO: '1' }))
+  const live = createWorkspace(configFromEnv(env))
+  t.after(async () => {
+    await live.engine.stop()
+    live.store.sqlite.close()
+    demo.store.sqlite.close()
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  const demoResponse = await demo.app.request('/api/workspace')
+  const demoSnapshot = await demoResponse.json() as Workspace
+  assert.equal(demoSnapshot.demo, true)
+  assert.equal(demoSnapshot.modelConfigured, true)
+  assert.ok(demoSnapshot.convos.length > 0)
+  assert.ok(demoSnapshot.connection)
+
+  const liveResponse = await live.app.request('/api/workspace', { headers: { Authorization: `Bearer ${token}` } })
+  const liveSnapshot = await liveResponse.json() as Workspace
+  assert.equal(liveSnapshot.demo, false)
+  assert.equal(liveSnapshot.modelConfigured, false)
+  assert.deepEqual(liveSnapshot.agents, [])
+  assert.deepEqual(liveSnapshot.convos, [])
+  assert.deepEqual(liveSnapshot.documents, [])
+  assert.deepEqual(liveSnapshot.todos, [])
+  assert.equal(liveSnapshot.connection, null)
+
+  const { agents, convos } = live.services
+  const agent = agents.save({ name: 'Local agent' })
+  const room = convos.create({ agentId: agent.id, title: 'Provider check' })
+  convos.submit(room.id, messageInput.parse({ requestId: 'live-provider-check', text: 'Write a reply' }))
+  live.engine.start()
+  await until(() => convos.detail(room.id).runs.some(run => run.status === 'failed'))
+  const detail = convos.detail(room.id)
+  assert.match(detail.runs[0].reason ?? '', /Configure an OpenRouter API key/)
+  assert.deepEqual(detail.messages[1].parts, [])
+})
 
 test('live requests require auth and browser mutations require the configured origin', async t => {
   const { workspace } = fixture(t)

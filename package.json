@@ -3,12 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.28.0",
   "engines": {
     "node": ">=24.13.0"
   },
   "scripts": {
-    "dev": "node scripts/dev.mjs --demo",
+    "dev": "node scripts/dev.mjs",
     "dev:live": "node scripts/dev.mjs",
+    "dev:demo": "node scripts/dev.mjs --demo",
     "build": "vite build && tsc -p tsconfig.server.json",
     "start": "node dist/server/apps/server/src/main.js",
     "migrate": "node --import tsx apps/server/src/migrate.ts",
